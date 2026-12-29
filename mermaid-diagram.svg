@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2441.2449999999994 199.8" width="2441.2449999999994" height="199.8" style="--bg:#18181B;--fg:#F4F4F5;--line:#71717A;--muted:#A1A1AA;--surface:#27272A;--border:#3F3F46;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="A" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="221.25799999999998,123.35000000000001 269.258,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="553.5149999999999,123.35000000000001 601.5149999999999,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="893.9229999999998,123.35000000000001 941.9229999999998,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1280.2729999999997,123.35000000000001 1292.2729999999997,123.35000000000001 1292.2729999999997,58.45 1304.2729999999997,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1280.2729999999997,123.35000000000001 1292.2729999999997,123.35000000000001 1292.2729999999997,123.35000000000001 1588.0769999999998,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="G" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1658.1839999999997,58.45 1706.1839999999997,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="H" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1280.2729999999997,132.575 1576.0769999999998,132.575 1576.0769999999998,151.8 1943.9019999999996,151.8 1943.9019999999996,132.575 1955.9019999999996,132.575" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="H" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1907.9019999999996,123.35000000000001 1943.9019999999996,123.35000000000001 1943.9019999999996,123.35000000000001 1955.9019999999996,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="G" data-to="H" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1931.9019999999996,58.45 1943.9019999999996,58.45 1943.9019999999996,123.35000000000001 1955.9019999999996,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="H" data-to="I" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="2109.7429999999995,123.35000000000001 2157.7429999999995,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="A" data-label="Olist 9 CSVs (data_raw/)" data-shape="rectangle">
+  <rect x="40" y="104.9" width="181.25799999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="130.629" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Olist 9 CSVs (data_raw/)</text>
+</g>
+<g class="node" data-id="B" data-label="Python ETL (src/ingest_to_supabase.py)" data-shape="rectangle">
+  <rect x="269.258" y="104.9" width="284.25699999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="411.38649999999996" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Python ETL (src/ingest_to_supabase.py)</text>
+</g>
+<g class="node" data-id="C" data-label="Supabase Postgres 17.12: schema olist_raw" data-shape="rectangle">
+  <rect x="601.5149999999999" y="104.9" width="292.40799999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="747.7189999999998" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Supabase Postgres 17.12: schema olist_raw</text>
+</g>
+<g class="node" data-id="D" data-label="SQL Analytics Layer: sql/02..04 (schema analytics)" data-shape="rectangle">
+  <rect x="941.9229999999998" y="104.9" width="338.3499999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1111.0979999999997" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">SQL Analytics Layer: sql/02..04 (schema analytics)</text>
+</g>
+<g class="node" data-id="E" data-label="Python DS Pipeline (src/): RFM, Stats, XGBoost, SHAP" data-shape="rectangle">
+  <rect x="1304.2729999999997" y="40" width="353.911" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1481.2284999999997" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Python DS Pipeline (src/): RFM, Stats, XGBoost, SHAP</text>
+</g>
+<g class="node" data-id="F" data-label="Snapshot Fallback (data_processed/*.parquet)" data-shape="rectangle">
+  <rect x="1588.0769999999998" y="104.9" width="319.8249999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1747.9894999999997" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Snapshot Fallback (data_processed/*.parquet)</text>
+</g>
+<g class="node" data-id="G" data-label="Model Artifacts (models/*.joblib)" data-shape="rectangle">
+  <rect x="1706.1839999999997" y="40" width="225.71799999999993" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1819.0429999999997" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Model Artifacts (models/*.joblib)</text>
+</g>
+<g class="node" data-id="H" data-label="Streamlit App (app/)" data-shape="rectangle">
+  <rect x="1955.9019999999996" y="104.9" width="153.841" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="2032.8224999999995" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Streamlit App (app/)</text>
+</g>
+<g class="node" data-id="I" data-label="Streamlit Community Cloud + GitHub" data-shape="rectangle">
+  <rect x="2157.7429999999995" y="104.9" width="243.50199999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="2279.4939999999997" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Streamlit Community Cloud + GitHub</text>
+</g>
+</svg>

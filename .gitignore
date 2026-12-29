@@ -1,0 +1,10 @@
+.venv/
+.env
+.streamlit/secrets.toml
+data_raw/
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+.ipynb_checkpoints/
+.github/modernize/
