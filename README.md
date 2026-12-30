@@ -88,10 +88,8 @@ ECommerce_Fintech_Risk/
 │   └── shap_global_importance.parquet
 └── app/
     ├── data_loader.py              # Live Supabase (@st.cache_data) + Parquet fallback
-    ├── streamlit_app.py            # Home dashboard & architecture overview
-    └── pages/
-        ├── 1_Executive_BI.py       # 4-tab DA dashboard (Plotly)
-        └── 2_Risk_Simulator.py     # Real-time Risk Simulator + SHAP + Diagnostics
+    ├── ui_theme.py                 # Minimal editorial design system (Stripe Radar / Evidence style)
+    └── streamlit_app.py            # Single-page top-nav console (Overview, BI, Risk Simulator, Diagnostics)
 ```
 
 ---
