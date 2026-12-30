@@ -2,6 +2,8 @@
 .env
 .streamlit/secrets.toml
 data_raw/
+data_processed/ml_order_risk_features.parquet
+data_processed/rfm_customer_base.parquet
 __pycache__/
 *.py[cod]
 *.log

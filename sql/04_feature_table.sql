@@ -52,6 +52,7 @@ item_agg AS (
         COUNT(DISTINCT oi.seller_id) AS n_unique_sellers,
         SUM(oi.price)::DOUBLE PRECISION AS total_price,
         SUM(oi.freight_value)::DOUBLE PRECISION AS total_freight,
+        MIN(oi.shipping_limit_date) AS min_shipping_limit_date,
         SUM(COALESCE(p.product_weight_g, 0))::DOUBLE PRECISION AS total_weight_g,
         MAX(
             COALESCE(p.product_length_cm, 0)
@@ -88,8 +89,9 @@ base_joined AS (
         b.order_id,
         b.customer_unique_id,
         b.order_purchase_timestamp,
+        b.order_estimated_delivery_date,
         b.is_high_risk,
-        -- Nhóm 1: Thời gian & Cam kết SLA
+        -- Nhóm 1: Thời gian & Cam kết SLA (biết rõ ngay lúc duyệt đơn)
         EXTRACT(HOUR FROM b.order_purchase_timestamp)::INT AS purchase_hour,
         EXTRACT(ISODOW FROM b.order_purchase_timestamp)::INT AS purchase_dayofweek,
         EXTRACT(MONTH FROM b.order_purchase_timestamp)::INT AS purchase_month,
@@ -105,6 +107,18 @@ base_joined AS (
             )::NUMERIC,
             2
         )::DOUBLE PRECISION AS approval_delay_hours,
+        -- Hạn giao cho đơn vị vận chuyển (shipping_limit_date) được ấn định ngay lúc đặt/duyệt đơn
+        ROUND(
+            GREATEST(
+                0,
+                EXTRACT(EPOCH FROM (ia.min_shipping_limit_date - b.order_approved_at)) / 86400.0
+            )::NUMERIC,
+            2
+        )::DOUBLE PRECISION AS seller_shipping_limit_days,
+        ROUND(
+            (EXTRACT(EPOCH FROM (b.order_estimated_delivery_date - ia.min_shipping_limit_date)) / 86400.0)::NUMERIC,
+            2
+        )::DOUBLE PRECISION AS carrier_transit_window_days,
         -- Nhóm 2: Thanh toán
         pa.total_payment_value,
         pa.n_payment_rows,
@@ -172,7 +186,9 @@ base_joined AS (
 )
 SELECT
     order_id,
+    main_seller_id,
     order_purchase_timestamp,
+    order_estimated_delivery_date,
     is_high_risk,
     purchase_hour,
     purchase_dayofweek,
@@ -180,6 +196,8 @@ SELECT
     is_weekend,
     estimated_delivery_days,
     approval_delay_hours,
+    seller_shipping_limit_days,
+    carrier_transit_window_days,
     total_payment_value,
     n_payment_rows,
     max_installments,
@@ -202,12 +220,24 @@ SELECT
     main_seller_state,
     is_cross_state,
     haversine_distance_km,
-    -- Nhóm 5: Lịch sử CHỈ nhìn về quá khứ trước đơn hiện tại (Expanding Window)
+    -- Tốc độ vận chuyển yêu cầu (km/ngày) = khoảng cách / thời gian cam kết của hãng vận chuyển
+    CASE
+        WHEN haversine_distance_km IS NOT NULL
+        THEN ROUND((haversine_distance_km / GREATEST(carrier_transit_window_days, 1.0))::NUMERIC, 2)::DOUBLE PRECISION
+        ELSE NULL
+    END AS required_speed_km_per_day,
+    -- Nhóm 5: Lịch sử & Tải tồn đọng CHỈ nhìn về quá khứ trước đơn hiện tại
     COUNT(*) OVER (
         PARTITION BY main_seller_id
         ORDER BY order_purchase_timestamp, order_id
         ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
     ) AS seller_prior_order_count,
+    -- Số đơn seller nhận trong 7 ngày ngay trước đơn hiện tại (đo mức quá tải/backlog)
+    COUNT(*) OVER (
+        PARTITION BY main_seller_id
+        ORDER BY order_purchase_timestamp
+        RANGE BETWEEN INTERVAL '7 days' PRECEDING AND INTERVAL '1 second' PRECEDING
+    ) AS seller_recent_7d_orders,
     COUNT(*) OVER (
         PARTITION BY customer_unique_id
         ORDER BY order_purchase_timestamp, order_id
