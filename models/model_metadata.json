@@ -30,7 +30,7 @@
   "best_threshold": 0.59,
   "scale_pos_weight": 9.53,
   "xgb_best_iteration": 544,
-  "concept_drift_note": "In August 2018 (second half of Test), Olist slashed median promised ETA from 27.3 days (Jun 2018) to 13.4 days (Aug 2018), causing Sao Paulo (SP) risk rate to jump 12x from 1.3% to 16.1%. Adding SLA-tightness features (eta_diff/ratio vs historical route ETA) lifted XGBoost Test ROC-AUC from 0.588 to 0.667; XGBoost leads cleanly on stable Validation (0.196 vs 0.165 PR-AUC, +26% cost saving), while linear Logistic Regression extrapolates slightly better under abrupt policy shift — highlighting the need for scheduled monthly retraining and drift monitoring in production.",
+  "concept_drift_note": "In August 2018 (second half of Test), Olist slashed median promised ETA from 27.3 days (Jun 2018) to 13.4 days (Aug 2018), causing Sao Paulo (SP) risk rate to jump 12x from 1.3% to 16.1%. Adding SLA-tightness features (eta_diff/ratio vs historical route ETA) lifted XGBoost Test ROC-AUC from 0.588 to 0.661; XGBoost leads cleanly on stable Validation (0.1911 vs 0.1654 PR-AUC, +24.70% cost saving), while linear Logistic Regression extrapolates slightly better under abrupt policy shift — highlighting the need for scheduled monthly retraining and drift monitoring in production.",
   "metrics": {
     "dummy_val_pr_auc": 0.0558,
     "dummy_test_pr_auc": 0.0712,
