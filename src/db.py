@@ -43,9 +43,12 @@ def get_database_url() -> str:
             "SUPABASE_DB_URL sai định dạng: phải bắt đầu bằng postgresql:// hoặc postgres://."
         )
 
-    # SQLAlchemy 2.x chuẩn hóa prefix postgresql://
+    # SQLAlchemy 2.1+ mặc định tìm driver psycopg (v3) khi URI chỉ ghi postgresql://
+    # Ta chỉ định rõ driver psycopg2 (từ gói psycopg2-binary) nếu chưa ghi driver.
     if db_url.startswith("postgres://"):
-        db_url = db_url.replace("postgres://", "postgresql://", 1)
+        db_url = db_url.replace("postgres://", "postgresql+psycopg2://", 1)
+    elif db_url.startswith("postgresql://"):
+        db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 
     return db_url
 
