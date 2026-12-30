@@ -41,12 +41,16 @@ def check_overview_and_nulls(tables: dict[str, pd.DataFrame]) -> None:
     """In số dòng, số cột và các cột bị thiếu dữ liệu (null)."""
     print("\n=== 1. TỔNG QUAN & NULL ===")
     for name, df in tables.items():
-        # TODO 1: In tên bảng, số dòng, số cột (df.shape).
-        # Sau đó lọc các cột có null > 0 (df.isna().sum()) và in ra kèm % null.
-        # Gợi ý:
-        #   nulls = df.isna().sum()
-        #   nulls = nulls[nulls > 0].sort_values(ascending=False)
-        pass
+        rows, cols = df.shape
+        print(f"\n[{name}] -> {rows:,} dòng x {cols} cột")
+        nulls = df.isna().sum()
+        nulls = nulls[nulls > 0].sort_values(ascending=False)
+        if nulls.empty:
+            print("  - Không có giá trị null.")
+        else:
+            for col, cnt in nulls.items():
+                pct = cnt / rows * 100
+                print(f"  - {col}: {cnt:,} ({pct:.2f}%)")
 
 
 def check_primary_keys(tables: dict[str, pd.DataFrame]) -> None:
@@ -66,9 +70,9 @@ def check_primary_keys(tables: dict[str, pd.DataFrame]) -> None:
     ]
     for table_name, cols in candidate_pks:
         df = tables[table_name]
-        # TODO 2: Đếm số dòng trùng theo bộ cột `cols` bằng df.duplicated(subset=cols).sum()
-        # và in ra kết quả rõ ràng (ví dụ: orders ['order_id'] -> 0 duplicates).
-        pass
+        dup_count = int(df.duplicated(subset=cols).sum())
+        status = "OK (duy nhất)" if dup_count == 0 else f"TRÙNG {dup_count:,} dòng!"
+        print(f"  - {table_name} {cols}: {status}")
 
 
 def check_geolocation_and_joins(tables: dict[str, pd.DataFrame]) -> None:
@@ -80,12 +84,19 @@ def check_geolocation_and_joins(tables: dict[str, pd.DataFrame]) -> None:
     products = tables["products"]
     trans = tables["category_translation"]
 
-    # TODO 3A: In tổng số dòng của `geo` và số mã `geolocation_zip_code_prefix` duy nhất (.nunique()).
-    # TODO 3B: Tính xem có bao nhiêu mã zip của `customers` và `sellers`
-    # KHÔNG nằm trong `geo["geolocation_zip_code_prefix"]` (gợi ý: dùng Python `set(...) - set(...)`).
-    # TODO 3C: Tìm các tên danh mục `product_category_name` có trong `products`
-    # (bỏ NaN) nhưng KHÔNG có trong `trans["product_category_name"]`.
-    pass
+    geo_zips = set(geo["geolocation_zip_code_prefix"].dropna())
+    cust_zips = set(customers["customer_zip_code_prefix"].dropna())
+    seller_zips = set(sellers["seller_zip_code_prefix"].dropna())
+
+    print(f"  - geolocation: {len(geo):,} dòng -> chỉ {len(geo_zips):,} mã zip duy nhất")
+    print(f"    (nếu gom gọn sẽ giảm {(1 - len(geo_zips) / len(geo)) * 100:.1f}% số dòng!)")
+    print(f"  - Zip customers không có trong geolocation: {len(cust_zips - geo_zips):,} / {len(cust_zips):,}")
+    print(f"  - Zip sellers không có trong geolocation:   {len(seller_zips - geo_zips):,} / {len(seller_zips):,}")
+
+    prod_cats = set(products["product_category_name"].dropna())
+    trans_cats = set(trans["product_category_name"].dropna())
+    missing_cats = sorted(prod_cats - trans_cats)
+    print(f"  - Danh mục trong products thiếu bản dịch EN ({len(missing_cats)}): {missing_cats}")
 
 
 def check_business_values(tables: dict[str, pd.DataFrame]) -> None:
@@ -95,10 +106,20 @@ def check_business_values(tables: dict[str, pd.DataFrame]) -> None:
     payments = tables["order_payments"]
     products = tables["products"]
 
-    # TODO 4A: In orders["order_status"].value_counts() kèm tỷ lệ %.
-    # TODO 4B: In payments["payment_type"].value_counts() kèm tỷ lệ %.
-    # TODO 4C: In list(products.columns) để phát hiện 2 cột bị sai chính tả "lenght".
-    pass
+    print("\n  [order_status]")
+    status_cnt = orders["order_status"].value_counts()
+    status_pct = orders["order_status"].value_counts(normalize=True) * 100
+    for val in status_cnt.index:
+        print(f"    - {val:12s}: {status_cnt[val]:6,} ({status_pct[val]:.2f}%)")
+
+    print("\n  [payment_type]")
+    pay_cnt = payments["payment_type"].value_counts()
+    pay_pct = payments["payment_type"].value_counts(normalize=True) * 100
+    for val in pay_cnt.index:
+        print(f"    - {val:12s}: {pay_cnt[val]:6,} ({pay_pct[val]:.2f}%)")
+
+    print("\n  [products columns]")
+    print("   ", list(products.columns))
 
 
 def main() -> None:
