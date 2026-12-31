@@ -1,14 +1,7 @@
--- =============================================================================
--- Bước 2B: EDA Rủi ro Hoàn tất Đơn / Tranh chấp (Fulfillment & Dispute Risk)
--- Định nghĩa nhãn `is_high_risk` nhất quán trên toàn dự án:
---   - Chỉ xét các đơn đã kết thúc rõ kết cục: delivered (có ngày giao), canceled, unavailable
---   - is_high_risk = 1 nếu:
---       (a) order_status IN ('canceled', 'unavailable')
---       HOẶC
---       (b) order_status = 'delivered' VÀ order_delivered_customer_date > order_estimated_delivery_date
--- =============================================================================
+-- Fulfillment risk labeling, monthly KPIs, and multi-dimensional risk EDA
+-- Target definition: is_high_risk = 1 for canceled/unavailable orders or late deliveries
 
--- 1) View nền chuẩn hóa nhãn rủi ro (dùng security_invoker = true theo chuẩn Postgres 15+)
+-- 1. Base view for concluded orders (excludes in-flight statuses and delivered rows missing delivery date)
 CREATE OR REPLACE VIEW analytics.v_order_risk_base
 WITH (security_invoker = true) AS
 SELECT
@@ -31,7 +24,7 @@ SELECT
         WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 'late_delivery'
         ELSE 'on_time'
     END AS risk_reason,
-    -- Số ngày trễ (chỉ dùng cho EDA mô tả, TUYỆT ĐỐI không đưa vào model ML!)
+    -- Post-delivery metric for descriptive EDA only (excluded from ML features)
     CASE
         WHEN o.order_delivered_customer_date IS NOT NULL
         THEN ROUND(
@@ -44,13 +37,10 @@ FROM olist_raw.orders AS o
 JOIN olist_raw.customers AS c
   ON o.customer_id = c.customer_id
 WHERE o.order_status IN ('delivered', 'canceled', 'unavailable')
-  -- Loại ~8 dòng delivered bị thiếu ngày giao thực tế để nhãn sạch 100%
   AND NOT (o.order_status = 'delivered' AND o.order_delivered_customer_date IS NULL);
 
 
--- -----------------------------------------------------------------------------
--- 2) Bảng KPI theo tháng (Executive BI Dashboard)
--- -----------------------------------------------------------------------------
+-- 2. Monthly operational KPIs
 DROP TABLE IF EXISTS analytics.monthly_kpi;
 
 CREATE TABLE analytics.monthly_kpi AS
@@ -82,16 +72,11 @@ GROUP BY 1
 ORDER BY 1;
 
 
--- -----------------------------------------------------------------------------
--- 3) Bảng tổng hợp EDA Rủi ro theo nhiều chiều nghiệp vụ (Unified Summary)
---    Gồm 6 chiều: payment_type, installment_band, route_type, customer_state,
---    product_category (top >= 200 đơn), và risk_vs_review (chứng minh proxy khiếu nại)
--- -----------------------------------------------------------------------------
+-- 3. Unified risk EDA summary across 6 dimensions
 DROP TABLE IF EXISTS analytics.risk_eda_summary;
 
 CREATE TABLE analytics.risk_eda_summary AS
 WITH primary_payment AS (
-    -- Lấy phương thức thanh toán có giá trị lớn nhất của mỗi đơn bằng ROW_NUMBER()
     SELECT
         order_id,
         payment_type AS primary_payment_type,
@@ -104,7 +89,6 @@ WITH primary_payment AS (
     FROM olist_raw.order_payments
 ),
 primary_item AS (
-    -- Lấy sản phẩm & seller chính (giá trị cao nhất trong đơn)
     SELECT
         oi.order_id,
         s.seller_state,
@@ -154,7 +138,6 @@ enriched AS (
     LEFT JOIN primary_item AS pi ON b.order_id = pi.order_id AND pi.rn = 1
     LEFT JOIN order_rev AS r ON b.order_id = r.order_id
 )
--- Chiều 1: Phương thức thanh toán
 SELECT
     'payment_type' AS dimension,
     primary_payment_type AS segment,
@@ -169,7 +152,6 @@ GROUP BY 1, 2
 
 UNION ALL
 
--- Chiều 2: Nhóm kỳ trả góp
 SELECT
     'installment_band' AS dimension,
     installment_band AS segment,
@@ -184,7 +166,6 @@ GROUP BY 1, 2
 
 UNION ALL
 
--- Chiều 3: Cùng bang vs Khác bang
 SELECT
     'route_type' AS dimension,
     route_type AS segment,
@@ -200,7 +181,6 @@ GROUP BY 1, 2
 
 UNION ALL
 
--- Chiều 4: Bang khách hàng
 SELECT
     'customer_state' AS dimension,
     customer_state AS segment,
@@ -215,7 +195,6 @@ GROUP BY 1, 2
 
 UNION ALL
 
--- Chiều 5: Danh mục sản phẩm (lọc >= 200 đơn để tránh nhiễu mẫu nhỏ)
 SELECT
     'product_category' AS dimension,
     category_en AS segment,
@@ -232,7 +211,6 @@ HAVING COUNT(*) >= 200
 
 UNION ALL
 
--- Chiều 6: Chứng minh liên hệ giữa rủi ro giao hàng/hủy đơn và đánh giá thấp (<=2 sao)
 SELECT
     'risk_vs_review' AS dimension,
     risk_reason AS segment,

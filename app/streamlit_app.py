@@ -1,7 +1,7 @@
-"""Single-page editorial analytics & risk console (Stripe Radar / Evidence Meridian style).
+"""Streamlit dashboard for Olist fulfillment risk and customer value analytics.
 
 Run locally:
-    .venv\\Scripts\\python.exe -m streamlit run app\\streamlit_app.py
+    python -m streamlit run app/streamlit_app.py
 """
 
 from __future__ import annotations
@@ -572,7 +572,7 @@ with tab_bi:
             )
 
 # =============================================================================
-# TAB 3: RISK SIMULATOR (STRIPE RADAR 2-COLUMN LAYOUT)
+# TAB 3: RISK SIMULATOR
 # =============================================================================
 with tab_sim:
     sim_left, sim_right = st.columns([1.05, 1.15], gap="large")

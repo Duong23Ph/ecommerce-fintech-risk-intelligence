@@ -1,14 +1,4 @@
-"""Bước 3D — Module Chấm điểm Rủi ro & Giải thích SHAP cho từng đơn hàng (dùng chung cho Streamlit).
-
-Nhận vào 1 dictionary thông số đơn hàng tại thời điểm duyệt thanh toán -> trả về:
-- Xác suất/điểm rủi ro (0..1)
-- Mức rủi ro (Low / Medium / High) so với ngưỡng tối ưu `best_threshold`
-- Khuyến nghị hành động nghiệp vụ
-- Top yếu tố kéo tăng & kéo giảm rủi ro tính bằng SHAP TreeExplainer (gộp theo biến gốc)
-
-Chạy thử tự kiểm chứng:
-    .venv\\Scripts\\python.exe src\\risk_scoring.py
-"""
+"""Single-order risk scoring and grouped SHAP attribution."""
 
 from __future__ import annotations
 
@@ -35,7 +25,6 @@ def load_artifacts() -> tuple[
     dict[tuple[str, str], float],
     dict[tuple[str, str], float],
 ]:
-    """Nạp model pipeline, metadata, SHAP explainer và bảng tra cứu tuyến bang (cache trong RAM)."""
     bundle = joblib.load(MODELS_DIR / "risk_xgb_pipeline.joblib")
     metadata = json.loads((MODELS_DIR / "model_metadata.json").read_text(encoding="utf-8"))
     explainer = shap.TreeExplainer(bundle["model"])
@@ -62,7 +51,6 @@ def load_artifacts() -> tuple[
 
 
 def estimate_state_distance(customer_state: str, seller_state: str) -> float:
-    """Ước lượng khoảng cách trung vị (km) giữa bang khách hàng và bang nhà bán hàng."""
     _, metadata, _, dist_lookup, _ = load_artifacts()
     key = (customer_state.upper(), seller_state.upper())
     if key in dist_lookup:
@@ -73,21 +61,17 @@ def estimate_state_distance(customer_state: str, seller_state: str) -> float:
 
 
 def lookup_route_hist_eta(seller_state: str, customer_state: str) -> float:
-    """Tra cứu ngày giao dự kiến lịch sử trung bình của tuyến (seller_state -> customer_state)."""
     _, metadata, _, _, route_eta_lookup = load_artifacts()
     key = (seller_state.upper(), customer_state.upper())
     return route_eta_lookup.get(key, float(metadata.get("train_global_eta_days", 24.0)))
 
 
 def score_single_order(order_input: dict[str, Any]) -> dict[str, Any]:
-    """Chấm điểm rủi ro và giải thích SHAP cho 1 đơn hàng đơn lẻ."""
+    """Score a single order at payment approval and compute parent-level SHAP values."""
     bundle, metadata, explainer, _, _ = load_artifacts()
     defaults: dict[str, Any] = dict(metadata["feature_defaults"])
-
-    # Bắt đầu từ giá trị mặc định, ghi đè các trường người dùng truyền vào
     record = {**defaults, **order_input}
 
-    # Tự động tính lại các đặc trưng dẫn xuất cho nhất quán 100% với SQL Bước 2 & train_risk_model
     price = max(float(record.get("total_price", 100.0)), 0.01)
     freight = max(float(record.get("total_freight", 20.0)), 0.0)
     record["freight_to_price_ratio"] = round(freight / price, 4)
@@ -126,7 +110,6 @@ def score_single_order(order_input: dict[str, Any]) -> dict[str, Any]:
     if "used_boleto" not in order_input:
         record["used_boleto"] = 1 if pay_type == "boleto" else 0
 
-    # Tạo DataFrame 1 dòng đúng thứ tự cột huấn luyện
     feature_cols: list[str] = bundle["feature_cols"]
     X_one = pd.DataFrame([{col: record[col] for col in feature_cols}])
     X_one_proc = bundle["preprocessor"].transform(X_one)
@@ -143,14 +126,11 @@ def score_single_order(order_input: dict[str, Any]) -> dict[str, Any]:
         )
     elif risk_score >= medium_cutoff:
         risk_tier = "Medium"
-        recommendation = (
-            "Approve with monitoring: trigger automated carrier tracking alerts."
-        )
+        recommendation = "Approve with monitoring: trigger automated carrier tracking alerts."
     else:
         risk_tier = "Low"
         recommendation = "Auto-approve standard fulfillment flow (no manual intervention needed)."
 
-    # Giải thích SHAP cho riêng đơn này (gộp nhóm One-Hot về biến gốc)
     raw_shap = explainer.shap_values(X_one_proc)
     if isinstance(raw_shap, list):
         raw_shap = raw_shap[-1]
@@ -194,26 +174,26 @@ def score_single_order(order_input: dict[str, Any]) -> dict[str, Any]:
 
 if __name__ == "__main__":
     scenarios = {
-        "1. Safe Same-State Order (SP -> SP, comfortable SLA, reliable seller)": {
+        "Same-state SP": {
             "customer_state": "SP",
             "main_seller_state": "SP",
-            "total_price": 89.90,
-            "total_freight": 12.50,
+            "total_price": 90.0,
+            "total_freight": 12.5,
             "total_weight_g": 450,
             "estimated_delivery_days": 16.0,
             "seller_shipping_limit_days": 4.0,
-            "approval_delay_hours": 0.3,
+            "approval_delay_hours": 0.5,
             "primary_payment_type": "credit_card",
             "max_installments": 1,
             "main_category_en": "health_beauty",
             "seller_recent_7d_orders": 4,
             "seller_past_known_risk_rate": 0.03,
         },
-        "2. High-Risk Heavy Cross-State Order (SP -> RJ, tight SLA, risky seller)": {
+        "Heavy SP to RJ": {
             "customer_state": "RJ",
             "main_seller_state": "SP",
-            "total_price": 420.00,
-            "total_freight": 78.00,
+            "total_price": 420.0,
+            "total_freight": 78.0,
             "total_weight_g": 9500,
             "max_volume_cm3": 45000,
             "estimated_delivery_days": 12.0,
@@ -225,11 +205,11 @@ if __name__ == "__main__":
             "seller_recent_7d_orders": 28,
             "seller_past_known_risk_rate": 0.28,
         },
-        "3. Long-Installment Far Cross-State Order (SP -> AL, 10x credit card, tight SLA)": {
+        "10x far SP to AL": {
             "customer_state": "AL",
             "main_seller_state": "SP",
-            "total_price": 680.00,
-            "total_freight": 65.00,
+            "total_price": 680.0,
+            "total_freight": 65.0,
             "total_weight_g": 3200,
             "estimated_delivery_days": 18.0,
             "seller_shipping_limit_days": 5.0,
@@ -242,16 +222,8 @@ if __name__ == "__main__":
         },
     }
 
-    print("=== SELF-TEST: RISK SCORING + SINGLE-ORDER SHAP ===")
     for title, inp in scenarios.items():
         res = score_single_order(inp)
-        print(f"\n[{title}]")
-        print(
-            f"  Score = {res['risk_score_pct']:.2f}% (threshold={res['threshold']*100:.1f}%) "
-            f"| Tier = {res['risk_tier']} | Dist = {res['derived_inputs']['haversine_distance_km']} km "
-            f"| ETA diff = {res['derived_inputs']['eta_diff_vs_route_hist']:+.1f}d"
-        )
-        print(f"  Action: {res['recommendation']}")
-        top5 = res["shap_contributions"].head(5)
-        for _, r in top5.iterrows():
-            print(f"    {r['shap_value']:+.4f}  {r['feature']:30s} (val={r['input_value']})")
+        print(f"\n[{title}] score={res['risk_score_pct']:.1f}% | tier={res['risk_tier']}")
+        for _, r in res["shap_contributions"].head(5).iterrows():
+            print(f"  {r['shap_value']:+.4f}  {r['feature']:30s} ({r['input_value']})")

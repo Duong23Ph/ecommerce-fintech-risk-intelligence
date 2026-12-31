@@ -1,14 +1,6 @@
--- =============================================================================
--- Bước 2A: Phân tích Cohort Retention, Cohort LTV tích lũy & Repeat Rate
--- Kỹ thuật SQL sử dụng: CTE nhiều tầng, DATE_TRUNC, AGE, Window Functions
--- (MIN() OVER, FIRST_VALUE() OVER, SUM() OVER ROWS BETWEEN UNBOUNDED PRECEDING)
--- =============================================================================
+-- Repeat purchase distribution, monthly cohort retention, and cumulative cohort LTV
 
--- -----------------------------------------------------------------------------
--- 1) Bảng tổng hợp tỷ lệ khách mua lặp lại (Repeat Purchase Overview)
---    Dùng `customer_unique_id` (người thật), KHÔNG dùng `customer_id`!
---    Chỉ tính đơn hợp lệ (loại bỏ đơn đã hủy / không khả dụng).
--- -----------------------------------------------------------------------------
+-- 1. Repeat purchase breakdown by unique customer (excludes canceled/unavailable orders)
 DROP TABLE IF EXISTS analytics.repeat_purchase_summary;
 
 CREATE TABLE analytics.repeat_purchase_summary AS
@@ -59,13 +51,7 @@ FROM bucketed
 ORDER BY sort_order;
 
 
--- -----------------------------------------------------------------------------
--- 2) Bảng Cohort Retention & Cumulative Cohort LTV theo tháng
---    - cohort_month : tháng khách mua lần đầu tiên
---    - cohort_index : số tháng kể từ lần mua đầu (0 = tháng đầu, 1 = tháng kế...)
---    - retention_rate_pct : % khách quay lại mua ở tháng thứ k
---    - cumulative_ltv     : tổng doanh thu tích lũy / quy mô cohort gốc (tháng 0)
--- -----------------------------------------------------------------------------
+-- 2. Monthly cohort retention and cumulative LTV per acquired customer
 DROP TABLE IF EXISTS analytics.cohort_retention_ltv;
 
 CREATE TABLE analytics.cohort_retention_ltv AS
@@ -81,7 +67,6 @@ customer_orders AS (
         c.customer_unique_id,
         o.order_id,
         DATE_TRUNC('month', o.order_purchase_timestamp)::DATE AS order_month,
-        -- Window Function: lấy tháng mua sớm nhất của từng khách hàng
         MIN(DATE_TRUNC('month', o.order_purchase_timestamp)::DATE)
             OVER (PARTITION BY c.customer_unique_id) AS cohort_month,
         COALESCE(p.order_revenue, 0) AS order_revenue
@@ -95,7 +80,6 @@ customer_orders AS (
 cohort_monthly AS (
     SELECT
         cohort_month,
-        -- Tính chênh lệch số tháng giữa tháng mua và tháng gia nhập cohort
         (
             EXTRACT(YEAR FROM AGE(order_month, cohort_month))::INT * 12
             + EXTRACT(MONTH FROM AGE(order_month, cohort_month))::INT
@@ -113,10 +97,8 @@ cohort_with_base AS (
         active_customers,
         total_orders,
         monthly_revenue,
-        -- Quy mô cohort gốc (số khách tại cohort_index = 0)
         FIRST_VALUE(active_customers)
             OVER (PARTITION BY cohort_month ORDER BY cohort_index) AS cohort_size,
-        -- Doanh thu tích lũy từ tháng 0 đến tháng hiện tại
         SUM(monthly_revenue)
             OVER (
                 PARTITION BY cohort_month
