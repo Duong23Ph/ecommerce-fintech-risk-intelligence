@@ -1,8 +1,7 @@
-"""Shared data & artifact loader for the editorial Streamlit application.
+"""Data and artifact loader for the Streamlit application.
 
-Prioritizes live Supabase PostgreSQL 17 queries (cached 1h via @st.cache_data)
-and silently falls back to lightweight Parquet snapshots in `data_processed/`
-if the Supabase Free tier is paused or unreachable.
+Queries Supabase PostgreSQL (`analytics` schema) with 1-hour caching and falls back
+to local Parquet snapshots in `data_processed/` when the database is unavailable.
 """
 
 from __future__ import annotations

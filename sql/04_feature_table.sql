@@ -1,24 +1,6 @@
--- =============================================================================
--- Bước 2C: Feature Engineering bằng SQL (Chống Data Leakage tuyệt đối)
--- Tạo 2 bảng đầu ra cho tầng Python DS:
---   1. analytics.ml_order_risk_features : 1 dòng = 1 đơn hàng đã xác nhận thanh toán
---   2. analytics.rfm_customer_base      : 1 dòng = 1 khách hàng thật (customer_unique_id)
--- =============================================================================
+-- Order-level ML feature table (anchored at order_approved_at) and customer-level RFM base
 
--- -----------------------------------------------------------------------------
--- 1) Bảng đặc trưng ML: analytics.ml_order_risk_features
---    QUY TẮC CHỐNG DATA LEAKAGE:
---    - Điểm chấm điểm (Scoring Time): NGAY TẠI THỜI ĐIỂM `order_approved_at`.
---    - CHỈ giữ các đơn đã qua phê duyệt thanh toán (`order_approved_at IS NOT NULL`)
---      và có mặt hàng thực tế (`INNER JOIN` order_items).
---      Lý do: ~600 đơn `unavailable` và ~160 đơn `canceled` bị hủy trước khi có item
---      hoặc trước khi duyệt thanh toán -> nếu để NULL item/approval vào ML, mô hình sẽ
---      "ăn gian" bằng quy tắc `if total_price IS NULL -> 100% rủi ro`!
---    - TUYỆT ĐỐI KHÔNG chứa: order_delivered_carrier_date, order_delivered_customer_date,
---      review_score, review_comment_*, delay_days, hay thống kê toàn tập tương lai!
---    - Các biến lịch sử seller/customer dùng Expanding Window CHỈ nhìn về QUÁ KHỨ
---      (`ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING`).
--- -----------------------------------------------------------------------------
+-- 1. ML feature table: approved orders with valid line items only (prevents NULL-item leakage)
 DROP TABLE IF EXISTS analytics.ml_order_risk_features;
 
 CREATE TABLE analytics.ml_order_risk_features AS
@@ -67,7 +49,6 @@ item_agg AS (
     GROUP BY oi.order_id
 ),
 primary_item AS (
-    -- Chọn mặt hàng & seller có giá cao nhất đại diện cho đơn hàng
     SELECT
         oi.order_id,
         oi.seller_id AS main_seller_id,
@@ -91,7 +72,7 @@ base_joined AS (
         b.order_purchase_timestamp,
         b.order_estimated_delivery_date,
         b.is_high_risk,
-        -- Nhóm 1: Thời gian & Cam kết SLA (biết rõ ngay lúc duyệt đơn)
+        -- Timing & SLA commitment
         EXTRACT(HOUR FROM b.order_purchase_timestamp)::INT AS purchase_hour,
         EXTRACT(ISODOW FROM b.order_purchase_timestamp)::INT AS purchase_dayofweek,
         EXTRACT(MONTH FROM b.order_purchase_timestamp)::INT AS purchase_month,
@@ -107,7 +88,6 @@ base_joined AS (
             )::NUMERIC,
             2
         )::DOUBLE PRECISION AS approval_delay_hours,
-        -- Hạn giao cho đơn vị vận chuyển (shipping_limit_date) được ấn định ngay lúc đặt/duyệt đơn
         ROUND(
             GREATEST(
                 0,
@@ -119,7 +99,7 @@ base_joined AS (
             (EXTRACT(EPOCH FROM (b.order_estimated_delivery_date - ia.min_shipping_limit_date)) / 86400.0)::NUMERIC,
             2
         )::DOUBLE PRECISION AS carrier_transit_window_days,
-        -- Nhóm 2: Thanh toán
+        -- Payment structure
         pa.total_payment_value,
         pa.n_payment_rows,
         pa.max_installments,
@@ -127,7 +107,7 @@ base_joined AS (
         pa.used_voucher,
         pa.used_boleto,
         pa.has_multiple_payment_types,
-        -- Nhóm 3: Giỏ hàng & Sản phẩm
+        -- Basket & physical attributes
         ia.n_items,
         ia.n_unique_products,
         ia.n_unique_sellers,
@@ -139,7 +119,7 @@ base_joined AS (
         ia.avg_photos_qty,
         ia.avg_description_length,
         pi.main_category_en,
-        -- Nhóm 4: Địa lý & Khoảng cách Haversine (km)
+        -- Geography & Haversine distance (km)
         c.customer_state,
         pi.main_seller_id,
         pi.main_seller_state,
@@ -220,19 +200,17 @@ SELECT
     main_seller_state,
     is_cross_state,
     haversine_distance_km,
-    -- Tốc độ vận chuyển yêu cầu (km/ngày) = khoảng cách / thời gian cam kết của hãng vận chuyển
     CASE
         WHEN haversine_distance_km IS NOT NULL
         THEN ROUND((haversine_distance_km / GREATEST(carrier_transit_window_days, 1.0))::NUMERIC, 2)::DOUBLE PRECISION
         ELSE NULL
     END AS required_speed_km_per_day,
-    -- Nhóm 5: Lịch sử & Tải tồn đọng CHỈ nhìn về quá khứ trước đơn hiện tại
+    -- Past-only expanding and rolling windows
     COUNT(*) OVER (
         PARTITION BY main_seller_id
         ORDER BY order_purchase_timestamp, order_id
         ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
     ) AS seller_prior_order_count,
-    -- Số đơn seller nhận trong 7 ngày ngay trước đơn hiện tại (đo mức quá tải/backlog)
     COUNT(*) OVER (
         PARTITION BY main_seller_id
         ORDER BY order_purchase_timestamp
@@ -250,10 +228,7 @@ CREATE INDEX IF NOT EXISTS idx_ml_features_purchase_ts
     ON analytics.ml_order_risk_features (order_purchase_timestamp);
 
 
--- -----------------------------------------------------------------------------
--- 2) Bảng nền RFM cấp độ khách hàng thật: analytics.rfm_customer_base
---    1 dòng = 1 customer_unique_id (chỉ tính đơn hợp lệ, không hủy/không khả dụng)
--- -----------------------------------------------------------------------------
+-- 2. Customer-level RFM base (1 row per customer_unique_id, excluding canceled/unavailable)
 DROP TABLE IF EXISTS analytics.rfm_customer_base;
 
 CREATE TABLE analytics.rfm_customer_base AS

@@ -1,12 +1,4 @@
-"""Bước 1A — Kiểm tra dữ liệu thô Olist (Data Profiling) trước khi thiết kế Schema.
-
-Cách chạy (từ thư mục gốc dự án):
-    .venv\\Scripts\\python.exe src\\inspect_raw.py
-
-Mục tiêu học:
-- Tự tay xác nhận 5 bẫy dữ liệu thực tế của bộ Olist trước khi viết CREATE TABLE.
-- Làm quen kiểm tra kích thước, null, trùng khóa chính (PK) và lệch khóa ngoại (FK).
-"""
+"""Profile the 9 raw Olist CSV files for nulls, key uniqueness, and join coverage."""
 
 from pathlib import Path
 import pandas as pd
@@ -27,26 +19,24 @@ FILES = {
 
 
 def load_all_tables() -> dict[str, pd.DataFrame]:
-    """Đọc toàn bộ 9 file CSV vào dictionary."""
     tables: dict[str, pd.DataFrame] = {}
     for name, filename in FILES.items():
         path = DATA_DIR / filename
         if not path.exists():
-            raise FileNotFoundError(f"Không tìm thấy file: {path}")
+            raise FileNotFoundError(f"Missing CSV file: {path}")
         tables[name] = pd.read_csv(path)
     return tables
 
 
 def check_overview_and_nulls(tables: dict[str, pd.DataFrame]) -> None:
-    """In số dòng, số cột và các cột bị thiếu dữ liệu (null)."""
-    print("\n=== 1. TỔNG QUAN & NULL ===")
+    print("\n=== 1. SHAPE & NULLS ===")
     for name, df in tables.items():
         rows, cols = df.shape
-        print(f"\n[{name}] -> {rows:,} dòng x {cols} cột")
+        print(f"\n[{name}] {rows:,} rows x {cols} cols")
         nulls = df.isna().sum()
         nulls = nulls[nulls > 0].sort_values(ascending=False)
         if nulls.empty:
-            print("  - Không có giá trị null.")
+            print("  - No nulls")
         else:
             for col, cnt in nulls.items():
                 pct = cnt / rows * 100
@@ -54,15 +44,14 @@ def check_overview_and_nulls(tables: dict[str, pd.DataFrame]) -> None:
 
 
 def check_primary_keys(tables: dict[str, pd.DataFrame]) -> None:
-    """Kiểm tra tính duy nhất của khóa chính (PK) trên từng bảng."""
-    print("\n=== 2. KIỂM TRA KHÓA CHÍNH (DUPLICATES) ===")
+    print("\n=== 2. PRIMARY KEY CHECKS ===")
     candidate_pks = [
         ("customers", ["customer_id"]),
-        ("customers", ["customer_unique_id"]),   # Để thấy 1 khách có nhiều customer_id!
+        ("customers", ["customer_unique_id"]),
         ("orders", ["order_id"]),
         ("order_items", ["order_id", "order_item_id"]),
         ("order_payments", ["order_id", "payment_sequential"]),
-        ("order_reviews", ["review_id"]),        # Bẫy nổi tiếng: review_id có trùng không?
+        ("order_reviews", ["review_id"]),
         ("order_reviews", ["review_id", "order_id"]),
         ("products", ["product_id"]),
         ("sellers", ["seller_id"]),
@@ -71,13 +60,12 @@ def check_primary_keys(tables: dict[str, pd.DataFrame]) -> None:
     for table_name, cols in candidate_pks:
         df = tables[table_name]
         dup_count = int(df.duplicated(subset=cols).sum())
-        status = "OK (duy nhất)" if dup_count == 0 else f"TRÙNG {dup_count:,} dòng!"
+        status = "OK" if dup_count == 0 else f"{dup_count:,} duplicates"
         print(f"  - {table_name} {cols}: {status}")
 
 
 def check_geolocation_and_joins(tables: dict[str, pd.DataFrame]) -> None:
-    """Kiểm tra trùng mã bưu chính & lệch mã zip / danh mục khi JOIN."""
-    print("\n=== 3. KIỂM TRA GEOLOCATION & CATEGORY JOIN ===")
+    print("\n=== 3. GEOLOCATION & CATEGORY JOIN COVERAGE ===")
     geo = tables["geolocation"]
     customers = tables["customers"]
     sellers = tables["sellers"]
@@ -88,20 +76,21 @@ def check_geolocation_and_joins(tables: dict[str, pd.DataFrame]) -> None:
     cust_zips = set(customers["customer_zip_code_prefix"].dropna())
     seller_zips = set(sellers["seller_zip_code_prefix"].dropna())
 
-    print(f"  - geolocation: {len(geo):,} dòng -> chỉ {len(geo_zips):,} mã zip duy nhất")
-    print(f"    (nếu gom gọn sẽ giảm {(1 - len(geo_zips) / len(geo)) * 100:.1f}% số dòng!)")
-    print(f"  - Zip customers không có trong geolocation: {len(cust_zips - geo_zips):,} / {len(cust_zips):,}")
-    print(f"  - Zip sellers không có trong geolocation:   {len(seller_zips - geo_zips):,} / {len(seller_zips):,}")
+    print(
+        f"  - geolocation: {len(geo):,} rows -> {len(geo_zips):,} unique zip prefixes "
+        f"(-{(1 - len(geo_zips) / len(geo)) * 100:.1f}%)"
+    )
+    print(f"  - Unmatched customer zip prefixes: {len(cust_zips - geo_zips):,} / {len(cust_zips):,}")
+    print(f"  - Unmatched seller zip prefixes:   {len(seller_zips - geo_zips):,} / {len(seller_zips):,}")
 
     prod_cats = set(products["product_category_name"].dropna())
     trans_cats = set(trans["product_category_name"].dropna())
     missing_cats = sorted(prod_cats - trans_cats)
-    print(f"  - Danh mục trong products thiếu bản dịch EN ({len(missing_cats)}): {missing_cats}")
+    print(f"  - Categories missing English translation ({len(missing_cats)}): {missing_cats}")
 
 
 def check_business_values(tables: dict[str, pd.DataFrame]) -> None:
-    """Xem phân phối trạng thái đơn, phương thức thanh toán & tên cột products."""
-    print("\n=== 4. GIÁ TRỊ NGHIỆP VỤ & TÊN CỘT ===")
+    print("\n=== 4. STATUS, PAYMENT & COLUMN CHECKS ===")
     orders = tables["orders"]
     payments = tables["order_payments"]
     products = tables["products"]
@@ -128,7 +117,6 @@ def main() -> None:
     check_primary_keys(tables)
     check_geolocation_and_joins(tables)
     check_business_values(tables)
-    print("\nHoàn tất kiểm tra dữ liệu gốc!")
 
 
 if __name__ == "__main__":

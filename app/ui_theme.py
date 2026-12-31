@@ -1,13 +1,4 @@
-"""Editorial Fintech UI design system (Stripe Radar / Evidence Meridian inspired).
-
-Principles:
-- Zero icons, zero emojis, zero default Streamlit anchor links or loud alert boxes.
-- Constrained centered reading width (1140px) with flat 1px hairline borders.
-- 90%+ neutral surfaces (#FAFAFA canvas, #FFFFFF panels, #171717 / #52525B ink).
-- Single primary accent (#0F766E pine teal) for positive/normal metrics;
-  amber (#B45309) and muted crimson (#BE123C) strictly for risk/failure states.
-- Tabular figures everywhere (`font-variant-numeric: tabular-nums`).
-"""
+"""UI color tokens, CSS styling, and HTML layout helpers for the Streamlit app."""
 
 from __future__ import annotations
 
@@ -142,7 +133,7 @@ def format_shap_input_val(feature: str, val: Any) -> str:
 
 
 def inject_editorial_css() -> None:
-    """Inject restrained editorial CSS and remove default Streamlit chrome & anchor icons."""
+    """Inject application CSS and hide unused Streamlit chrome."""
     st.markdown(
         "<style>"
         "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');"
@@ -230,7 +221,7 @@ def inject_editorial_css() -> None:
 
 
 def render_page_header(title: str, subtitle: str, source_mode: str) -> None:
-    """Render minimal top masthead with zero leading indentation (avoids CommonMark code blocks)."""
+    """Render page title, subtitle, and right-aligned data source indicator."""
     source_text = "Supabase Postgres 17 (Live)" if source_mode == "live" else "Cached Snapshot (Parquet)"
     markup = (
         f'<div class="ed-header">'
@@ -243,7 +234,7 @@ def render_page_header(title: str, subtitle: str, source_mode: str) -> None:
 
 
 def render_kpi_strip(items: list[dict[str, str]]) -> None:
-    """Render unified hairline-divided KPI bar as single-line HTML (zero Markdown code-block risk)."""
+    """Render a horizontal hairline-divided KPI bar."""
     cells: list[str] = []
     for item in items:
         tone = item.get("tone", "")
@@ -262,7 +253,7 @@ def render_kpi_strip(items: list[dict[str, str]]) -> None:
 
 
 def render_section_heading(title: str, subtitle: str = "") -> None:
-    """Render restrained 15px card/section heading (never H1/H2, zero hover link icon)."""
+    """Render a section heading with an optional subtitle."""
     sub_html = f'<div class="ed-sec-sub">{html.escape(subtitle)}</div>' if subtitle else ""
     st.markdown(
         f'<div class="ed-sec-head"><div class="ed-sec-title">{html.escape(title)}</div>{sub_html}</div>',
@@ -271,7 +262,7 @@ def render_section_heading(title: str, subtitle: str = "") -> None:
 
 
 def render_findings(rows: list[tuple[str, str]]) -> None:
-    """Render clean hairline-separated editorial takeaway rows."""
+    """Render hairline-separated summary rows."""
     html_rows = [
         f'<div class="ed-finding-row"><strong>{html.escape(lead)}</strong> — {html.escape(body)}</div>'
         for lead, body in rows
@@ -280,7 +271,7 @@ def render_findings(rows: list[tuple[str, str]]) -> None:
 
 
 def render_note_band(lead: str, body: str) -> None:
-    """Render restrained neutral editorial note."""
+    """Render a left-bordered callout note."""
     st.markdown(
         f'<div class="ed-note-band"><strong>{html.escape(lead)}:</strong> {html.escape(body)}</div>',
         unsafe_allow_html=True,
@@ -288,7 +279,7 @@ def render_note_band(lead: str, body: str) -> None:
 
 
 def render_risk_score_panel(result: dict[str, Any]) -> None:
-    """Render Stripe Radar style risk score readout with slim threshold bar."""
+    """Render order risk score card with threshold progress bar and derived metrics."""
     score = float(result["risk_score_pct"])
     thresh = float(result["threshold"]) * 100.0
     tier = str(result["risk_tier"])
@@ -325,7 +316,7 @@ def style_plotly_fig(
     show_legend: bool = False,
     margin: dict[str, int] | None = None,
 ) -> go.Figure:
-    """Apply calm, high data-ink ratio editorial styling to any Plotly chart."""
+    """Apply consistent layout, font, and grid styling to Plotly charts."""
     fig.update_layout(
         height=height,
         paper_bgcolor="rgba(0,0,0,0)",
